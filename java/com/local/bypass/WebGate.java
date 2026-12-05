@@ -85,7 +85,8 @@ final class WebGate {
             "      },120);",
             "    }catch(e){}",
             "  }",
-            "  flip();",
+            "  var capSel='input[name=\"cf-turnstile-response\"],input[name=\"h-captcha-response\"],input[name=\"g-recaptcha-response\"],input[name=\"adcopy_response\"]';",
+            "  if(!document.querySelector(capSel)) flip();",
             "  function fold(text){",
             "    var raw='';",
             "    for(var i=0;i<text.length;i++){",
@@ -107,6 +108,7 @@ final class WebGate {
             "      .replace(/9/g,'G').replace(/8/g,'B').replace(/&/g,'E')",
             "      .replace(/[^A-Z]/g,'');",
             "  }",
+            "  if(!document.querySelector(capSel)){",
             "  var words=['CONTINUAR','CONTINUE','PROSSEGUIR','PROSSIGA','AVANCAR','NEXT',",
             "    'FINALIZAR','CLIQUE','CLICK','ETAPA','AQUI','IRPARA','DESBLOQUEAR',",
             "    'UNLOCK','GETLINK','OBTERLINK','PEGARLINK','DOWNLOAD','BAIXAR','SKIP',",
@@ -130,6 +132,17 @@ final class WebGate {
             "    try{el.scrollIntoView({block:'center'});}catch(e){}",
             "    try{el.click();out.clicked++;}catch(e){}",
             "  }",
+            "  }",
+            "  try{",
+            "    var tokSel='input[name=\"cf-turnstile-response\"],input[name=\"h-captcha-response\"],input[name=\"g-recaptcha-response\"],input[name=\"adcopy_response\"]';",
+            "    var tok=document.querySelector(tokSel);",
+            "    out.tok=tok?String(tok.value||'').length:-1;",
+            "    if(tok&&String(tok.value||'').length>16&&!window.__bpySent){",
+            "      window.__bpySent=1;",
+            "      var f=tok.form||document.getElementById('link-view')||document.querySelector('form');",
+            "      if(f){try{if(f.requestSubmit){f.requestSubmit();}else{f.submit();}out.submitted=1;}catch(e2){}}",
+            "    }",
+            "  }catch(e){}",
             "  out.dialog=document.querySelector('[data-slot=\"dialog-content\"],[role=\"dialog\"]')?1:0;",
             "  out.net=(window.__bpyUrls||[]).slice(-40);",
             "  out.url=location.href;",
@@ -162,6 +175,8 @@ final class WebGate {
         private int errors;
         private int clickedTotal;
         private boolean sawGate;
+        private boolean revealed;
+        private int captchaTicks;
 
         Runner(Activity activity, String url, Listener listener) {
             this.activity = activity;
@@ -240,9 +255,9 @@ final class WebGate {
 
             try {
                 ViewGroup root = (ViewGroup) activity.getWindow().getDecorView();
-                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(2, 2);
-                params.leftMargin = -8;
-                params.topMargin = -8;
+                FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(360, 640);
+                params.leftMargin = 0;
+                params.topMargin = 0;
                 root.addView(web, params);
             } catch (Exception ignored) {
                 // sem janela: o webview ainda executa
@@ -290,6 +305,15 @@ final class WebGate {
                         if (net != null && net.length() > 0) {
                             sawGate = true;
                         }
+                        if (info.optInt("tok", -1) >= 0 || info.optInt("submitted", 0) > 0) {
+                            sawGate = true;
+                        }
+                        if (info.optInt("tok", -1) == 0) {
+                            captchaTicks++;
+                            if (captchaTicks >= 20) {
+                                revealForCaptcha();
+                            }
+                        }
                         captured = bestCaptured(net);
                     } catch (Exception parse) {
                         current = raw;
@@ -312,6 +336,24 @@ final class WebGate {
             }
             if (!done) {
                 handler.postDelayed(this, TICK_MS);
+            }
+        }
+
+        private void revealForCaptcha() {
+            if (revealed || web == null) {
+                return;
+            }
+            revealed = true;
+            try {
+                web.setAlpha(1f);
+                ViewGroup.LayoutParams params = web.getLayoutParams();
+                params.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                params.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                web.setLayoutParams(params);
+                web.bringToFront();
+                listener.onStatus("captcha: toque na caixa");
+            } catch (Exception ignored) {
+                // segue invisivel
             }
         }
 
