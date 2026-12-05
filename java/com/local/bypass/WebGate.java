@@ -39,7 +39,9 @@ final class WebGate {
             "onclck.com", "pushnami.com", "zedo.com", "revcontent.com",
             "mgid.com", "adcash.com", "exoclick.com", "juicyads.com",
             "trafficjunky.net", "popcash.net", "clickaine.com", "admaven.com",
-            "profitablecpmrate.com", "a-ads.com", "bitmedia.io", "cointraffic.io"
+            "profitablecpmrate.com", "a-ads.com", "bitmedia.io", "cointraffic.io",
+            "encurta.app", "minhab.io", "courtesydoubtless.com", "meulink.ai",
+            "ent4.net", "passe.encurta.net"
     };
 
     private static final String NET_JS = String.join("\n", new String[]{
@@ -86,7 +88,7 @@ final class WebGate {
             "    }catch(e){}",
             "  }",
             "  var capSel='input[name=\"cf-turnstile-response\"],input[name=\"h-captcha-response\"],input[name=\"g-recaptcha-response\"],input[name=\"adcopy_response\"]';",
-            "  if(!document.querySelector(capSel)) flip();",
+            "  if(!document.querySelector(capSel)&&!document.getElementById('timer')) flip();",
             "  function fold(text){",
             "    var raw='';",
             "    for(var i=0;i<text.length;i++){",
@@ -143,6 +145,33 @@ final class WebGate {
             "      if(f){try{if(f.requestSubmit){f.requestSubmit();}else{f.submit();}out.submitted=1;}catch(e2){}}",
             "    }",
             "  }catch(e){}",
+            "  try{",
+            "    var capBox=document.querySelector('#captchaShortlink,.cf-turnstile,[data-sitekey]');",
+            "    if(capBox){var r=capBox.getBoundingClientRect();",
+            "      out.cx=Math.round(r.left+r.width/2);out.cy=Math.round(r.top+r.height/2);",
+            "      out.cw=Math.round(r.width);}",
+            "  }catch(e){}",
+            "  try{",
+            "    var gof=document.getElementById('go-link');",
+            "    if(gof){",
+            "      out.stage='go';",
+            "      if(!window.__bpyGo&&!window.__bpyBusy){",
+            "        var tm=document.getElementById('timer');",
+            "        var left=tm?parseInt(String(tm.textContent||'0'),10):0;",
+            "        if(!(left>0)){",
+            "          window.__bpyBusy=1;",
+            "          try{",
+            "            fetch(gof.getAttribute('action')||'/links/go',{method:'POST',credentials:'same-origin',",
+            "              headers:{'X-Requested-With':'XMLHttpRequest'},body:new URLSearchParams(new FormData(gof))})",
+            "              .then(function(r){return r.json();})",
+            "              .then(function(j){window.__bpyGo=j;window.__bpyBusy=0;})",
+            "              .catch(function(){window.__bpyBusy=0;});",
+            "          }catch(e3){window.__bpyBusy=0;}",
+            "        }",
+            "      }",
+            "      if(window.__bpyGo&&window.__bpyGo.url){out.go=window.__bpyGo.url;}",
+            "    }",
+            "  }catch(e){}",
             "  out.dialog=document.querySelector('[data-slot=\"dialog-content\"],[role=\"dialog\"]')?1:0;",
             "  out.net=(window.__bpyUrls||[]).slice(-40);",
             "  out.url=location.href;",
@@ -177,6 +206,7 @@ final class WebGate {
         private boolean sawGate;
         private boolean revealed;
         private int captchaTicks;
+        private long lastTap;
 
         Runner(Activity activity, String url, Listener listener) {
             this.activity = activity;
@@ -308,9 +338,20 @@ final class WebGate {
                         if (info.optInt("tok", -1) >= 0 || info.optInt("submitted", 0) > 0) {
                             sawGate = true;
                         }
+                        if ("go".equals(info.optString("stage", ""))) {
+                            sawGate = true;
+                        }
+                        String go = info.optString("go", "");
+                        if (!go.isEmpty() && go.startsWith("http")) {
+                            finish(go, null);
+                            return;
+                        }
                         if (info.optInt("tok", -1) == 0) {
                             captchaTicks++;
-                            if (captchaTicks >= 20) {
+                            if (info.optInt("cw", 0) > 40) {
+                                tapCaptcha(info.optInt("cx", 0), info.optInt("cy", 0));
+                            }
+                            if (captchaTicks >= 24) {
                                 revealForCaptcha();
                             }
                         }
@@ -336,6 +377,30 @@ final class WebGate {
             }
             if (!done) {
                 handler.postDelayed(this, TICK_MS);
+            }
+        }
+
+        private void tapCaptcha(int cssX, int cssY) {
+            long now = System.currentTimeMillis();
+            if (now - lastTap < 2500L) {
+                return;
+            }
+            lastTap = now;
+            try {
+                float scale = web.getScale();
+                float x = cssX * scale;
+                float y = cssY * scale;
+                long at = android.os.SystemClock.uptimeMillis();
+                android.view.MotionEvent down = android.view.MotionEvent.obtain(
+                        at, at, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+                web.dispatchTouchEvent(down);
+                down.recycle();
+                android.view.MotionEvent up = android.view.MotionEvent.obtain(
+                        at, at + 60L, android.view.MotionEvent.ACTION_UP, x, y, 0);
+                web.dispatchTouchEvent(up);
+                up.recycle();
+            } catch (Exception ignored) {
+                // sem toque: fica no revelar
             }
         }
 
