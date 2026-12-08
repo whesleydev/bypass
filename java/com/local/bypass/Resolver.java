@@ -1196,6 +1196,37 @@ final class Resolver {
         return System.currentTimeMillis() - began;
     }
 
+    /** bypass.city e adbypass.org so embrulham o link real em loc/bypass/url. */
+    static String unwrapCity(String url) {
+        if (url == null) {
+            return null;
+        }
+        String lower = url.toLowerCase(Locale.ROOT);
+        if (!lower.contains("bypass.city") && !lower.contains("adbypass.org")) {
+            return url;
+        }
+        for (String key : new String[]{"loc=", "bypass=", "url="}) {
+            int at = url.indexOf(key);
+            if (at < 0) {
+                continue;
+            }
+            String value = url.substring(at + key.length());
+            int end = value.indexOf('&');
+            if (end >= 0) {
+                value = value.substring(0, end);
+            }
+            try {
+                value = java.net.URLDecoder.decode(value, "UTF-8");
+            } catch (Exception exc) {
+                continue;
+            }
+            if (value.startsWith("http")) {
+                return value;
+            }
+        }
+        return url;
+    }
+
     static Result resolve(String start, int maxHops) {
         long began = System.currentTimeMillis();
         REQUESTS.set(0);

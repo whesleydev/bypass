@@ -44,6 +44,16 @@ final class WebGate {
             "ent4.net", "passe.encurta.net"
     };
 
+    private static final String[] NOISE_HOSTS = {
+            "google-analytics.com", "googletagmanager.com", "gstatic.com", "google.com",
+            "googleusercontent.com", "clarity.ms", "cloudflareinsights.com", "cloudflare.com",
+            "facebook.com", "facebook.net", "twitter.com", "x.com", "discord.com", "discord.gg",
+            "fonts.googleapis.com", "fonts.gstatic.com", "jsdelivr.net", "unpkg.com",
+            "cdnjs.cloudflare.com", "sharethis.com", "trustpilot.com", "youtube.com",
+            "youtu.be", "instagram.com", "tiktok.com", "w3.org", "schema.org",
+            "sentry.io", "hotjar.com", "segment.com", "mixpanel.com", "newrelic.com"
+    };
+
     private static final String NET_JS = String.join("\n", new String[]{
             "(function(){",
             "if(window.__bpyNet)return;window.__bpyNet=1;window.__bpyUrls=[];",
@@ -438,8 +448,13 @@ final class WebGate {
                 if (candidateHost.equals(startHost) || isSameSite(candidateHost, startHost)) {
                     continue;
                 }
-                if (candidate.contains("/favicon") || candidate.contains(".png")
-                        || candidate.contains(".jpg") || candidate.contains(".css")) {
+                if (isNoiseHost(candidateHost)) {
+                    continue;
+                }
+                String low = candidate.toLowerCase(Locale.ROOT);
+                if (low.contains("/favicon") || low.contains("/cdn-cgi/") || low.contains("/collect")
+                        || low.contains("analytics") || low.contains(".css")
+                        || low.matches(".*\\.(js|mjs|png|jpe?g|gif|svg|woff2?|ttf|ico|webp)(\\?.*)?$")) {
                     continue;
                 }
                 return candidate;
@@ -467,6 +482,9 @@ final class WebGate {
                 return false;
             }
             if (isAdHost(targetHost)) {
+                return true;
+            }
+            if (isNoiseHost(targetHost)) {
                 return true;
             }
             if (!targetHost.equals(startHost) && !isSameSite(targetHost, startHost)) {
@@ -501,6 +519,15 @@ final class WebGate {
                 listener.onError(error == null ? "js nao liberou o link" : error);
             }
         }
+    }
+
+    private static boolean isNoiseHost(String host) {
+        for (String noise : NOISE_HOSTS) {
+            if (host.equals(noise) || host.endsWith("." + noise)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isAdHost(String host) {

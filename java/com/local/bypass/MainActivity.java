@@ -461,6 +461,7 @@ public final class MainActivity extends Activity {
             shake(input);
             return;
         }
+        link = Resolver.unwrapCity(link);
         input.setText(link);
         lastInput = link;
         setBusy(true);
@@ -598,7 +599,10 @@ public final class MainActivity extends Activity {
             runWebGate(result);
             return;
         }
-        finishResult(result);
+        pool.execute(() -> {
+            final Resolver.Result checked = Verify.apply(result);
+            ui.post(() -> finishResult(checked));
+        });
     }
 
     private void runWebGate(final Resolver.Result first) {
@@ -614,7 +618,7 @@ public final class MainActivity extends Activity {
                 ui.post(() -> setStatus("seguindo o rastro…", MUTED));
                 pool.execute(() -> {
                     Resolver.Result deep = Resolver.resolve(next, 24);
-                    final Resolver.Result winner = deep.ok ? deep : first;
+                    final Resolver.Result winner = Verify.apply(deep.ok ? deep : first);
                     ui.post(() -> finishResult(winner));
                 });
             }
