@@ -27,6 +27,7 @@ final class Hub {
             });
 
     private static final List<Module> MODULES = Arrays.<Module>asList(
+            new PasteModule(),
             new EncurtafyModule(),
             new LinkApiModule(),
             new AlphaRedeModule(),
