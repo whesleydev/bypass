@@ -49,15 +49,15 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
 
     private static final int BG_TOP = 0xFF000000;
-    private static final int BG_BOTTOM = 0xFF080B10;
-    private static final int CARD = 0xFF0E1117;
-    private static final int STROKE = 0xFF1C2330;
-    private static final int TEXT = 0xFFF3F6FA;
-    private static final int MUTED = 0xFF8792A2;
-    private static final int HINT = 0xFF454F5E;
-    private static final int ACCENT = 0xFF2E9BFF;
-    private static final int ACCENT_DEEP = 0xFF0A6BEA;
-    private static final int DANGER = 0xFFFF453A;
+    private static final int BG_BOTTOM = 0xFF120A05;
+    private static final int CARD = 0xFF17110C;
+    private static final int STROKE = 0xFF33251A;
+    private static final int TEXT = 0xFFF7EFE6;
+    private static final int MUTED = 0xFFA08A76;
+    private static final int HINT = 0xFF58483A;
+    private static final int ACCENT = 0xFFF07C2E;
+    private static final int ACCENT_DEEP = 0xFFB4501A;
+    private static final int DANGER = 0xFFF2452C;
 
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -292,7 +292,7 @@ public final class MainActivity extends Activity {
         TextView footer = new TextView(this);
         footer.setText("segue redirect, meta refresh, location.href, base64 e parâmetros "
                 + "de gate. captcha e JS pesado podem segurar o link.");
-        footer.setTextColor(0xFF5A6473);
+        footer.setTextColor(0xFF6A5949);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         footer.setLineSpacing(dp(3), 1f);
         footer.setPadding(dp(4), dp(26), dp(4), 0);
@@ -766,7 +766,7 @@ public final class MainActivity extends Activity {
             float cx = getWidth() * 0.82f;
             float cy = -getHeight() * 0.05f;
             paint.setShader(new RadialGradient(cx, cy, radius,
-                    new int[]{0x3D2E9BFF, 0x12147FD8, 0x00000000},
+                    new int[]{0x3DF07C2E, 0x12B4501A, 0x00000000},
                     new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, radius, paint);
         }

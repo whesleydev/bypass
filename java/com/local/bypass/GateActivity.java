@@ -31,12 +31,12 @@ import java.util.Set;
 
 public final class GateActivity extends Activity {
 
-    private static final int BG = 0xFF0E1116;
-    private static final int CARD = 0xFF161B22;
-    private static final int STROKE = 0xFF232B36;
-    private static final int TEXT = 0xFFE6EDF3;
-    private static final int MUTED = 0xFF8B949E;
-    private static final int ACCENT = 0xFF3B82F6;
+    private static final int BG = 0xFF17110C;
+    private static final int CARD = 0xFF221812;
+    private static final int STROKE = 0xFF3A2A1C;
+    private static final int TEXT = 0xFFF7EFE6;
+    private static final int MUTED = 0xFFA08A76;
+    private static final int ACCENT = 0xFFF07C2E;
 
     private static final String UA = "Mozilla/5.0 (Linux; Android 14; Pixel 7) "
             + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
