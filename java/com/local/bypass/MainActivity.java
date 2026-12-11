@@ -167,11 +167,12 @@ public final class MainActivity extends Activity {
         hero.addView(mark, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
         TextView title = new TextView(this);
-        title.setText("bypass");
+        title.setText("Bypass URL");
         title.setTextColor(TEXT);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 27);
         title.setLetterSpacing(-0.03f);
         title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        title.setSingleLine(true);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         titleParams.setMargins(dp(12), 0, 0, 0);
