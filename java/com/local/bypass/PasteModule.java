@@ -42,18 +42,35 @@ final class PasteModule implements Module {
     @Override
     public Report run(Module.Ctx ctx) throws Exception {
         long began = System.currentTimeMillis();
+        String best = null;
         String raw = Registry.rawUrl(ctx.url);
-        Http.Response response = raw == null ? null : Http.get(raw, null, TIMEOUT_MS);
-        if (response == null || response.code >= 400 || response.body == null
-                || response.body.isEmpty()) {
-            response = Http.get(ctx.url, null, TIMEOUT_MS);
+        if (raw != null) {
+            Http.Response response = Http.get(raw, null, TIMEOUT_MS);
+            if (response != null && response.code < 400) {
+                best = scan(response.body, ctx.url);
+            }
         }
-        if (response == null || response.body == null) {
+        if (best == null) {
+            Http.Response response = Http.get(ctx.url, null, TIMEOUT_MS);
+            if (response != null && response.code < 400) {
+                best = scan(response.body, ctx.url);
+            }
+        }
+        if (best == null) {
             return null;
         }
-        String body = response.body;
+        List<String> chain = new ArrayList<>();
+        chain.add(ctx.url);
+        chain.add(best);
+        return Report.hit(name(), best, chain, System.currentTimeMillis() - began);
+    }
+
+    private static String scan(String body, String pageUrl) {
+        if (body == null || body.isEmpty()) {
+            return null;
+        }
+        String host = hostOf(pageUrl);
         String best = null;
-        String host = hostOf(ctx.url);
         Matcher matcher = LINK.matcher(body);
         while (matcher.find()) {
             String candidate = clean(matcher.group());
@@ -68,20 +85,13 @@ final class PasteModule implements Module {
                 continue;
             }
             if (good(candidateHost)) {
-                best = candidate;
-                break;
+                return candidate;
             }
             if (best == null) {
                 best = candidate;
             }
         }
-        if (best == null) {
-            return null;
-        }
-        List<String> chain = new ArrayList<>();
-        chain.add(ctx.url);
-        chain.add(best);
-        return Report.hit(name(), best, chain, System.currentTimeMillis() - began);
+        return best;
     }
 
     private static String clean(String value) {
