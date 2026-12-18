@@ -156,6 +156,14 @@ final class WebGate {
             "    }",
             "  }catch(e){}",
             "  try{",
+            "    var ttl=String(document.title||'');",
+            "    if(/momento|just a moment|checking your browser|um segundo|verifique/i.test(ttl)){",
+            "      out.cf=1;",
+            "      var fr=document.querySelector('iframe[src*=\"challenges.cloudflare.com\"],iframe[title*=\"Challenge\"],iframe[title*=\"erifica\"]');",
+            "      if(fr){var rb=fr.getBoundingClientRect();",
+            "        out.cfx=Math.round(rb.left+rb.width/2);out.cfy=Math.round(rb.top+rb.height/2);out.cfw=Math.round(rb.width);}",
+            "      else{out.cfx=Math.round((window.innerWidth||360)/2);out.cfy=Math.round((window.innerHeight||640)*0.55);out.cfw=Math.round((window.innerWidth||360)*0.6);}",
+            "    }",
             "    var capBox=document.querySelector('#captchaShortlink,.cf-turnstile,[data-sitekey]');",
             "    if(capBox){var r=capBox.getBoundingClientRect();",
             "      out.cx=Math.round(r.left+r.width/2);out.cy=Math.round(r.top+r.height/2);",
@@ -294,11 +302,16 @@ final class WebGate {
             WebSettings settings = web.getSettings();
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
-            settings.setLoadsImagesAutomatically(false);
-            settings.setBlockNetworkImage(true);
+            settings.setLoadsImagesAutomatically(true);
+            settings.setBlockNetworkImage(false);
             settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
             settings.setJavaScriptCanOpenWindowsAutomatically(true);
             settings.setDatabaseEnabled(true);
+            try {
+                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            } catch (Exception ignored) {
+                // api antiga
+            }
             try {
                 android.webkit.CookieManager cookies = android.webkit.CookieManager.getInstance();
                 cookies.setAcceptCookie(true);
@@ -415,6 +428,17 @@ final class WebGate {
                             finish(go, null);
                             return;
                         }
+                        if (info.optInt("cf", 0) == 1) {
+                            sawGate = true;
+                            cfTicks++;
+                            if (info.optInt("cfw", 0) > 20) {
+                                tapCaptcha(info.optInt("cfx", 0), info.optInt("cfy", 0));
+                            }
+                            if (cfTicks > 70) {
+                                finish(null, "cloudflare travou a verificacao · tenta no chrome");
+                                return;
+                            }
+                        }
                         if (info.optInt("tok", -1) == 0) {
                             captchaTicks++;
                             if (info.optInt("cw", 0) > 40) {
@@ -426,7 +450,7 @@ final class WebGate {
                         }
                         captured = bestCaptured(net);
                     } catch (Exception parse) {
-                        current = raw;
+                        // json cru nao vira resultado
                     }
                     if (captured != null) {
                         finish(captured, null);
@@ -448,6 +472,8 @@ final class WebGate {
                 handler.postDelayed(this, TICK_MS);
             }
         }
+
+        private int cfTicks = 0;
 
         private void tapCaptcha(int cssX, int cssY) {
             long now = System.currentTimeMillis();

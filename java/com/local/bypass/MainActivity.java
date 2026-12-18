@@ -626,7 +626,18 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onError(final String message) {
-                ui.post(() -> finishResult(first));
+                ui.post(() -> {
+                    if (message != null && message.contains("cloudflare")) {
+                        setBusy(false);
+                        currentResult = first.url;
+                        setStatus("cloudflare barrou · abre no chrome", DANGER);
+                        resultUrl.setText(first.url);
+                        resultMeta.setText("o gate fica atras da verificacao da cloudflare");
+                        revealCard();
+                        return;
+                    }
+                    finishResult(first);
+                });
             }
         });
     }
