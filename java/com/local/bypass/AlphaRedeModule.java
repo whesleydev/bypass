@@ -149,6 +149,7 @@ final class AlphaRedeModule implements Module {
         List<String> chain = new ArrayList<>();
         chain.add(current);
         String fallback = null;
+        String article = null;
         boolean owned = !mustOwnPage;
         for (int progress = 1; progress <= session.total + 1; progress++) {
             if (System.currentTimeMillis() > deadline) {
@@ -178,10 +179,13 @@ final class AlphaRedeModule implements Module {
                 }
             }
             if (destination != null && !destination.isEmpty() && !destination.contains(PLACEHOLDER)) {
-                if (owned) {
+                if (isArticle(destination)) {
+                    if (article == null) {
+                        article = destination;
+                    }
+                } else if (owned) {
                     return new Walk(destination, chain);
-                }
-                if (fallback == null) {
+                } else if (fallback == null) {
                     fallback = destination;
                 }
             }
@@ -189,9 +193,29 @@ final class AlphaRedeModule implements Module {
         if (mustOwnPage) {
             return null;
         }
-        return fallback == null ? null : new Walk(fallback, chain);
+        if (fallback != null) {
+            return new Walk(fallback, chain);
+        }
+        return article == null ? null : new Walk(article, chain);
     }
 
+
+    static boolean isArticle(String url) {
+        return url.contains("?ar=") || url.contains("donpviral") || url.contains("&ar=");
+    }
+
+    static String resume(String cookie) {
+        if (cookie == null || cookie.isEmpty()) {
+            return null;
+        }
+        String origin = "https://alpharede.com";
+        Session session = info(origin, cookie);
+        if (session == null) {
+            return null;
+        }
+        Walk walk = follow(origin, session, origin, System.currentTimeMillis() + 8000, false);
+        return walk == null ? null : walk.destination;
+    }
 
     private static String trim(String url) {
         String value = url.trim();

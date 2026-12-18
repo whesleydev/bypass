@@ -24,8 +24,7 @@ public final class CaptchaActivity extends Activity {
     private static final int TEXT = 0xFFF7EFE6;
     private static final int MUTED = 0xFFA08A76;
 
-    private static final String UA = "Mozilla/5.0 (Linux; Android 14; Pixel 7) "
-            + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+    private static final String UA = Resolver.UA_MOBILE;
 
     private static CaptchaActivity current;
 
@@ -36,6 +35,7 @@ public final class CaptchaActivity extends Activity {
     private static OnLink pendingLink;
     private boolean gate;
     private int gateTicks;
+    private boolean resumeTried;
 
     static void runGate(Activity from, String url, OnLink callback) {
         pendingLink = callback;
@@ -150,18 +150,32 @@ public final class CaptchaActivity extends Activity {
             if (gate) {
                 gateTicks++;
                 String here = web.getUrl();
-                if (here != null && !here.contains("alpharede") && here.startsWith("http")
-                        && !here.contains("challenges.cloudflare.com")) {
+                String host = hostOf(here);
+                if (isFileHost(host)) {
                     deliver(here);
                     return;
                 }
-                web.evaluateJavascript(GATE_JS, value -> {
-                    String link = unquote(value);
-                    if (link != null && link.startsWith("http")) {
-                        deliver(link);
-                        return;
-                    }
-                    if (gateTicks > 90) {
+                if (here != null && here.contains("alpharede")) {
+                    web.evaluateJavascript(GATE_JS, value -> {
+                        String link = unquote(value);
+                        if (link != null && link.startsWith("http")) {
+                            deliver(link);
+                            return;
+                        }
+                        if (gateTicks > 120) {
+                            deliver(null);
+                            return;
+                        }
+                        startPolling();
+                    });
+                    return;
+                }
+                if (here != null && here.startsWith("http")
+                        && !here.contains("challenges.cloudflare.com") && gateTicks > 4) {
+                    resumeInBackground(here);
+                }
+                web.evaluateJavascript(CLICK_JS, value -> {
+                    if (gateTicks > 120) {
                         deliver(null);
                         return;
                     }
@@ -181,6 +195,60 @@ public final class CaptchaActivity extends Activity {
                 startPolling();
             });
         }, 1200);
+    }
+
+    private void resumeInBackground(final String here) {
+        if (resumeTried) {
+            return;
+        }
+        resumeTried = true;
+        new Thread(() -> {
+            String link = null;
+            String cookie = CookieManager.getInstance().getCookie("https://alpharede.com");
+            for (int attempt = 0; attempt < 7 && link == null; attempt++) {
+                link = AlphaRedeModule.resume(cookie);
+                if (link == null) {
+                    try {
+                        Thread.sleep(2500L);
+                    } catch (InterruptedException ignored) {
+                        break;
+                    }
+                    cookie = CookieManager.getInstance().getCookie("https://alpharede.com");
+                }
+            }
+            final String found = link;
+            if (found != null) {
+                runOnUiThread(() -> deliver(found));
+            }
+        }).start();
+    }
+
+    private static String hostOf(String url) {
+        if (url == null) {
+            return "";
+        }
+        try {
+            String host = new java.net.URL(url).getHost();
+            return host == null ? "" : host.toLowerCase(java.util.Locale.ROOT);
+        } catch (Exception exc) {
+            return "";
+        }
+    }
+
+    private static boolean isFileHost(String host) {
+        if (host.isEmpty()) {
+            return false;
+        }
+        String[] hosts = {"mediafire.com", "mega.nz", "mega.co.nz", "drive.google.com",
+                "dropbox.com", "workupload.com", "pixeldrain.com", "gofile.io",
+                "1fichier.com", "anonfiles.com", "mixdrop", "streamtape", "dood.",
+                "uploadhaven", "dailyuploads", "bayfiles", "katfile", "rapidgator"};
+        for (String h : hosts) {
+            if (host.contains(h)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void deliver(String url) {
@@ -285,6 +353,43 @@ public final class CaptchaActivity extends Activity {
             "    }",
             "  }catch(e){}",
             "  return (window.__bpyAr&&window.__bpyAr.url)?window.__bpyAr.url:'';",
+            "})()");
+
+    private static final String CLICK_JS = String.join("\n",
+            "(function(){",
+            "  function fold(t){",
+            "    var raw='';",
+            "    var arr=Array.from(t||'');",
+            "    for(var i=0;i<arr.length;i++){",
+            "      var ch=arr[i],c=ch.codePointAt(0);",
+            "      if(c>=0x1D400&&c<=0x1D6A3){var k=(c-0x1D400)%52;raw+=String.fromCharCode(k<26?65+k:65+k-26);continue;}",
+            "      if(c>=0x0400&&c<=0x04FF){var m={0x410:'A',0x411:'B',0x412:'B',0x415:'E',0x41A:'K',0x41C:'M',0x41D:'H',0x41E:'O',0x420:'P',0x421:'C',0x422:'T',0x425:'X',0x406:'I',0x408:'J',0x40D:'D'};if(m[c])raw+=m[c];continue;}",
+            "      if(c===0x200B||c===0x200C||c===0x200D||c===0xFEFF||c===0x00A0)continue;",
+            "      raw+=ch;",
+            "    }",
+            "    try{raw=raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');}catch(e){}",
+            "    return raw.toUpperCase().replace(/0/g,'O').replace(/[1!|]/g,'I').replace(/3/g,'E').replace(/[4@]/g,'A').replace(/[5$]/g,'S').replace(/7/g,'T').replace(/9/g,'G').replace(/8/g,'B').replace(/&/g,'E').replace(/[^A-Z]/g,'');",
+            "  }",
+            "  var words=['CONTINUAR','AVANCAR','PROSSEGUIR','PROSSIGA','CLIQUE','ETAPA','FINALIZAR','DESBLOQUEAR','GERARLINK','OBTERLINK','PEGARLINK','ACESSAR','ABRIR'];",
+            "  var nodes=document.querySelectorAll('button,[role=button],a,div[onclick],input[type=submit]');",
+            "  var clicked=0,now=Date.now();",
+            "  for(var n=0;n<nodes.length&&clicked<1;n++){",
+            "    var el=nodes[n];",
+            "    var label=el.innerText||el.textContent||el.value||'';",
+            "    if(!label||label.length>90)continue;",
+            "    var f=fold(label);if(!f)continue;",
+            "    var hit=false;",
+            "    for(var w=0;w<words.length;w++){if(f.indexOf(words[w])>=0){hit=true;break;}}",
+            "    if(!hit)continue;",
+            "    if(el.disabled)continue;",
+            "    if(el.__bpy&&now-el.__bpy<2500)continue;",
+            "    var box=el.getBoundingClientRect();",
+            "    if(box.width<2||box.height<2)continue;",
+            "    el.__bpy=now;",
+            "    try{el.scrollIntoView({block:'center'});}catch(e){}",
+            "    try{el.click();clicked++;}catch(e){}",
+            "  }",
+            "  return JSON.stringify({clicked:clicked,title:String(document.title||'').slice(0,50),host:location.hostname});",
             "})()");
 
     private int dp(int value) {
