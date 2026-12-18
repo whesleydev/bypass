@@ -34,7 +34,11 @@ final class AlphaRedeModule implements Module {
 
     @Override
     public boolean applies(String url) {
-        return url != null && url.startsWith("http");
+        if (url == null || !url.startsWith("http")) {
+            return false;
+        }
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.contains("alpharede") || lower.contains("?t=") || lower.contains("&t=");
     }
 
     @Override
