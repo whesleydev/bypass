@@ -29,6 +29,22 @@ public final class CaptchaActivity extends Activity {
 
     private static CaptchaActivity current;
 
+    interface OnLink {
+        void onLink(String url);
+    }
+
+    private static OnLink pendingLink;
+    private boolean gate;
+    private int gateTicks;
+
+    static void runGate(Activity from, String url, OnLink callback) {
+        pendingLink = callback;
+        android.content.Intent intent = new android.content.Intent(from, CaptchaActivity.class);
+        intent.putExtra("url", url);
+        intent.putExtra("gate", true);
+        from.startActivity(intent);
+    }
+
     private WebView web;
 
     static void closeIfOpen() {
@@ -45,6 +61,7 @@ public final class CaptchaActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
+        gate = getIntent().getBooleanExtra("gate", false);
         String url = getIntent().getStringExtra("url");
         if (url == null) {
             finish();
@@ -62,7 +79,7 @@ public final class CaptchaActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
-        title.setText("confirme que é humano");
+        title.setText(gate ? "passa a verificação" : "confirme que é humano");
         title.setTextColor(TEXT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -86,7 +103,9 @@ public final class CaptchaActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
 
         TextView hint = new TextView(this);
-        hint.setText("marca a caixa e volta — o link aparece sozinho");
+        hint.setText(gate
+                ? "resolve o desafio e espera — o link sai sozinho"
+                : "marca a caixa e volta — o link aparece sozinho");
         hint.setTextColor(MUTED);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         hint.setPadding(dp(16), 0, dp(16), dp(10));
@@ -128,6 +147,28 @@ public final class CaptchaActivity extends Activity {
             if (web == null) {
                 return;
             }
+            if (gate) {
+                gateTicks++;
+                String here = web.getUrl();
+                if (here != null && !here.contains("alpharede") && here.startsWith("http")
+                        && !here.contains("challenges.cloudflare.com")) {
+                    deliver(here);
+                    return;
+                }
+                web.evaluateJavascript(GATE_JS, value -> {
+                    String link = unquote(value);
+                    if (link != null && link.startsWith("http")) {
+                        deliver(link);
+                        return;
+                    }
+                    if (gateTicks > 90) {
+                        deliver(null);
+                        return;
+                    }
+                    startPolling();
+                });
+                return;
+            }
             web.evaluateJavascript(TOKEN_JS, value -> {
                 String token = unquote(value);
                 if (token != null && token.length() > 10) {
@@ -140,6 +181,19 @@ public final class CaptchaActivity extends Activity {
                 startPolling();
             });
         }, 1200);
+    }
+
+    private void deliver(String url) {
+        OnLink callback = pendingLink;
+        pendingLink = null;
+        if (callback != null) {
+            callback.onLink(url);
+        }
+        if (url == null) {
+            android.widget.Toast.makeText(this, "nao liberou a tempo",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
+        finish();
     }
 
     private String unquote(String raw) {
@@ -176,6 +230,62 @@ public final class CaptchaActivity extends Activity {
             + "if(el&&el.value){t=el.value;}}"
             + "if(!t){var el2=document.querySelector('[name=\"cf-turnstile-response\"]');"
             + "if(el2&&el2.value){t=el2.value;}}}catch(e){}return t;})()";
+
+    private static final String GATE_JS = String.join("\n",
+            "(function(){",
+            "  try{",
+            "    if(window.__bpyAr&&!window.__bpyAr.url&&window.__bpyAr.at&&(Date.now()-window.__bpyAr.at>9000)){window.__bpyAr=null;window.__bpyArBusy=0;}",
+            "    if(window.__bpyAr&&window.__bpyAr.url)return window.__bpyAr.url;",
+            "    if(!window.__bpyAr&&!window.__bpyArBusy){",
+            "      window.__bpyArBusy=1;window.__bpyAr={phase:'boot',at:Date.now()};",
+            "      (function(){",
+            "        var origin=location.origin,slug=location.pathname.replace(/\\/+$/,'');",
+            "        function enc(o){return encodeURIComponent(JSON.stringify(o));}",
+            "        function j(u,opt){",
+            "          return fetch(u,opt||{}).then(function(r){",
+            "            return r.text().then(function(t){var v=null;try{v=JSON.parse(t);}catch(e){}return {code:r.status,body:v};});",
+            "          }).catch(function(){return {code:0,body:null};});",
+            "        }",
+            "        function done(p,c,u){window.__bpyAr={phase:p,code:c,url:u||'',at:Date.now()};}",
+            "        function walk(s,c){",
+            "          var p=Promise.resolve(null);",
+            "          for(var i=1;i<=s.totalStage+1;i++){(function(i){p=p.then(function(prev){",
+            "            if(prev)return prev;",
+            "            return j(origin+'/api/trpc/linkSession.nextStage?input='+enc({json:{token:s.sessionToken,progress:i,stageId:s.stageId}})).then(function(r){",
+            "              var d=r.body&&r.body.result&&r.body.result.data&&r.body.result.data.json&&r.body.result.data.json.destinationLink;",
+            "              return (d&&d.indexOf('exemplo.com')<0)?d:null;",
+            "            });",
+            "          });})(i);}",
+            "          return p.then(function(u){done('walk',c,u);});",
+            "        }",
+            "        function run(id){",
+            "          return fetch(origin+'/api/trpc/linkSession.create',{method:'POST',credentials:'include',headers:{'content-type':'application/json'},body:JSON.stringify({json:{linkId:id}})})",
+            "          .then(function(r){return r.json().catch(function(){return null;});})",
+            "          .then(function(c){",
+            "            var t=c&&c.result&&c.result.data&&c.result.data.json&&c.result.data.json.urlToken;",
+            "            if(!t)return null;",
+            "            return fetch(origin+slug+'?t='+encodeURIComponent(t)+'&i=1',{credentials:'include'})",
+            "            .then(function(){return j(origin+'/api/session-info');})",
+            "            .then(function(r){",
+            "              var s=r.body;",
+            "              if(!s||!s.hasSession||!s.sessionToken||!s.totalStage)return null;",
+            "              return walk(s,r.code);",
+            "            });",
+            "          }).catch(function(){return null;});",
+            "        }",
+            "        j(origin+'/api/session-info').then(function(r){",
+            "          var s=r.body;",
+            "          if(s&&s.hasSession&&s.sessionToken&&s.totalStage){return walk(s,r.code);}",
+            "          window.__bpyAr={phase:'nologin',code:r.code,at:Date.now()};",
+            "          var chain=Promise.resolve(null);",
+            "          for(var k=1;k<=6;k++){(function(k){chain=chain.then(function(prev){return prev?prev:run(k);});})(k);}",
+            "          return chain.then(function(u){if(!window.__bpyAr.url)done('create',r.code,u);});",
+            "        });",
+            "      })();",
+            "    }",
+            "  }catch(e){}",
+            "  return (window.__bpyAr&&window.__bpyAr.url)?window.__bpyAr.url:'';",
+            "})()");
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);

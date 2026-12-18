@@ -607,6 +607,10 @@ public final class MainActivity extends Activity {
     }
 
     private void runWebGate(final Resolver.Result first) {
+        if (first.url != null && first.url.contains("alpharede")) {
+            runHumanGate(first);
+            return;
+        }
         setStatus("abrindo com js…", MUTED);
         WebGate.run(this, first.url, new WebGate.Listener() {
             @Override
@@ -640,6 +644,27 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void runHumanGate(final Resolver.Result first) {
+        setStatus("passa a verificação…", MUTED);
+        setBusy(true);
+        CaptchaActivity.runGate(this, first.url, url -> ui.post(() -> {
+            setBusy(false);
+            if (url == null || url.isEmpty()) {
+                currentResult = first.url;
+                setStatus("não liberou a tempo", DANGER);
+                resultUrl.setText(first.url);
+                resultMeta.setText("o gate fica atras da verificacao");
+                revealCard();
+                return;
+            }
+            currentResult = url;
+            setStatus("gate liberado", MUTED);
+            resultUrl.setText(url);
+            resultMeta.setText("destino final · alpharede");
+            revealCard();
+        }));
     }
 
     private void finishResult(Resolver.Result result) {
