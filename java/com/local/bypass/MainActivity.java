@@ -48,16 +48,16 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
 
-    private static final int BG_TOP = 0xFF000000;
-    private static final int BG_BOTTOM = 0xFF120A05;
-    private static final int CARD = 0xFF17110C;
-    private static final int STROKE = 0xFF33251A;
-    private static final int TEXT = 0xFFF7EFE6;
-    private static final int MUTED = 0xFFA08A76;
-    private static final int HINT = 0xFF58483A;
-    private static final int ACCENT = 0xFFF07C2E;
-    private static final int ACCENT_DEEP = 0xFFB4501A;
-    private static final int DANGER = 0xFFF2452C;
+    private static final int BG_TOP = 0xFF07090B;
+    private static final int BG_BOTTOM = 0xFF0A0C0F;
+    private static final int CARD = 0xFF12161C;
+    private static final int STROKE = 0xFF1E2530;
+    private static final int TEXT = 0xFFE9EEF5;
+    private static final int MUTED = 0xFF8A97A8;
+    private static final int HINT = 0xFF4A5568;
+    private static final int ACCENT = 0xFF5B8CFF;
+    private static final int ACCENT_DEEP = 0xFF3A63C9;
+    private static final int DANGER = 0xFFFF5C5C;
 
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -132,12 +132,12 @@ public final class MainActivity extends Activity {
         Glow glow = new Glow(this);
         stage.addView(glow, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(430)));
-        glow.setAlpha(0.6f);
-        glow.animate().alpha(1f).setDuration(2400)
+        glow.setAlpha(0.42f);
+        glow.animate().alpha(0.68f).setDuration(2800)
                 .withEndAction(new Runnable() {
                     @Override
                     public void run() {
-                        glow.animate().alpha(0.72f).setDuration(2400).start();
+                        glow.animate().alpha(0.45f).setDuration(2800).start();
                     }
                 })
                 .start();
@@ -291,12 +291,11 @@ public final class MainActivity extends Activity {
         resultActions.addView(shareButton, new LinearLayout.LayoutParams(0, dp(44), 1f));
 
         TextView footer = new TextView(this);
-        footer.setText("segue redirect, meta refresh, location.href, base64 e parâmetros "
-                + "de gate. captcha e JS pesado podem segurar o link.");
-        footer.setTextColor(0xFF6A5949);
+        footer.setText("gates, captcha e js pesado podem segurar o link.");
+        footer.setTextColor(0xFF55617A);
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         footer.setLineSpacing(dp(3), 1f);
-        footer.setPadding(dp(4), dp(26), dp(4), 0);
+        footer.setPadding(dp(4), dp(24), dp(4), 0);
         root.addView(footer);
 
         return stage;
@@ -803,7 +802,7 @@ public final class MainActivity extends Activity {
             float cx = getWidth() * 0.82f;
             float cy = -getHeight() * 0.05f;
             paint.setShader(new RadialGradient(cx, cy, radius,
-                    new int[]{0x3DF07C2E, 0x12B4501A, 0x00000000},
+                    new int[]{0x2E5B8CFF, 0x0D3A63C9, 0x00000000},
                     new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawCircle(cx, cy, radius, paint);
         }

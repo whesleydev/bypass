@@ -18,11 +18,11 @@ import android.widget.TextView;
 
 public final class CaptchaActivity extends Activity {
 
-    private static final int BG = 0xFF17110C;
-    private static final int CARD = 0xFF221812;
-    private static final int STROKE = 0xFF3A2A1C;
-    private static final int TEXT = 0xFFF7EFE6;
-    private static final int MUTED = 0xFFA08A76;
+    private static final int BG = 0xFF0B0E12;
+    private static final int CARD = 0xFF12161C;
+    private static final int STROKE = 0xFF1E2530;
+    private static final int TEXT = 0xFFE9EEF5;
+    private static final int MUTED = 0xFF8A97A8;
 
     private static final String UA = Resolver.UA_MOBILE;
 
