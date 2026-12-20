@@ -298,6 +298,31 @@ public final class MainActivity extends Activity {
         footer.setPadding(dp(4), dp(24), dp(4), 0);
         root.addView(footer);
 
+        LinearLayout credit = new LinearLayout(this);
+        credit.setOrientation(LinearLayout.VERTICAL);
+        credit.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams creditParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        creditParams.setMargins(0, dp(28), 0, 0);
+        root.addView(credit, creditParams);
+        entrance.add(credit);
+
+        ImageView syn = new ImageView(this);
+        syn.setImageResource(R.drawable.syn_mark);
+        syn.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        syn.setAlpha(0.5f);
+        credit.addView(syn, new LinearLayout.LayoutParams(dp(76), dp(27)));
+
+        TextView byLine = new TextView(this);
+        byLine.setText("equipe syn");
+        byLine.setTextColor(0xFF55617A);
+        byLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        byLine.setAllCaps(true);
+        byLine.setLetterSpacing(0.2f);
+        byLine.setGravity(Gravity.CENTER);
+        byLine.setPadding(0, dp(7), 0, 0);
+        credit.addView(byLine);
+
         return stage;
     }
 
