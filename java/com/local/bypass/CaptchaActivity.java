@@ -34,6 +34,7 @@ public final class CaptchaActivity extends Activity {
 
     private static OnLink pendingLink;
     private boolean gate;
+    private int captchaTicks;
     private int gateTicks;
     private boolean resumeTried;
 
@@ -183,18 +184,35 @@ public final class CaptchaActivity extends Activity {
                 });
                 return;
             }
-            web.evaluateJavascript(TOKEN_JS, value -> {
-                String token = unquote(value);
-                if (token != null && token.length() > 10) {
-                    Lootlabs.submitCaptchaToken(token);
-                    android.widget.Toast.makeText(this, "captcha resolvido",
+            web.evaluateJavascript(DONE_JS, value -> {
+                String state = unquote(value);
+                if (state != null && state.contains("ok")) {
+                    Lootlabs.captchaSolvedInWebView();
+                    android.widget.Toast.makeText(this, "verificado",
                             android.widget.Toast.LENGTH_SHORT).show();
                     finish();
                     return;
                 }
-                startPolling();
+                web.evaluateJavascript(CLICK_JS, ignored -> {
+                    captchaTicks++;
+                    if (captchaTicks <= 14) {
+                        startPolling();
+                        return;
+                    }
+                    web.evaluateJavascript(TOKEN_JS, tokenValue -> {
+                        String token = unquote(tokenValue);
+                        if (token != null && token.length() > 10) {
+                            Lootlabs.submitCaptchaToken(token);
+                            android.widget.Toast.makeText(this, "captcha resolvido",
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                            finish();
+                            return;
+                        }
+                        startPolling();
+                    });
+                });
             });
-        }, 1200);
+        }, 500);
     }
 
     private void resumeInBackground(final String here) {
@@ -353,6 +371,18 @@ public final class CaptchaActivity extends Activity {
             "    }",
             "  }catch(e){}",
             "  return (window.__bpyAr&&window.__bpyAr.url)?window.__bpyAr.url:'';",
+            "})()");
+
+    private static final String DONE_JS = String.join("\n",
+            "(function(){",
+            "  try{",
+            "    var b=document.body;",
+            "    if(b&&b.classList&&b.classList.contains('done'))return 'ok';",
+            "    var m=document.getElementById('msg');",
+            "    var t=m?(m.textContent||''):'';",
+            "    if(/verified|verificado|success/i.test(t))return 'ok';",
+            "  }catch(e){}",
+            "  return '';",
             "})()");
 
     private static final String CLICK_JS = String.join("\n",

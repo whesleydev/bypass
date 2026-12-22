@@ -43,9 +43,12 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
-import android.animation.ObjectAnimator;
-import android.content.res.ColorStateList;
-import android.widget.ProgressBar;
+import android.animation.ValueAnimator;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -68,7 +71,7 @@ public final class MainActivity extends Activity {
 
     private EditText input;
     private TextView status;
-    private ProgressBar progress;
+    private Bar progress;
     private TextView resultUrl;
     private TextView resultMeta;
     private LinearLayout resultCard;
@@ -235,14 +238,9 @@ public final class MainActivity extends Activity {
         bypassButton.setOnClickListener(v -> startBypass());
         actions.addView(bypassButton, new LinearLayout.LayoutParams(0, dp(52), 0.64f));
 
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
-        progress.setProgress(0);
-        progress.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        progress.setProgressBackgroundTintList(ColorStateList.valueOf(STROKE));
-        progress.setVisibility(View.INVISIBLE);
+        progress = new Bar(this);
         LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
         progressParams.setMargins(dp(4), dp(16), dp(4), 0);
         root.addView(progress, progressParams);
 
@@ -466,19 +464,16 @@ public final class MainActivity extends Activity {
             setStatus(text, MUTED);
             return;
         }
-        progress.setVisibility(View.VISIBLE);
-        progress.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        ObjectAnimator.ofInt(progress, "progress", progress.getProgress(),
-                        Math.max(0, Math.min(100, percent)))
-                .setDuration(320)
-                .start();
+        progress.show();
+        progress.setFillColor(ACCENT);
+        progress.setValue(Math.max(0, Math.min(100, percent)), true);
         setStatus(text, MUTED);
     }
 
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
-            if (!ticking || progress == null || progress.getVisibility() != View.VISIBLE) {
+            if (!ticking || progress == null || progress.getAlpha() < 0.5f) {
                 ticking = false;
                 return;
             }
@@ -491,8 +486,8 @@ public final class MainActivity extends Activity {
     private void fail(String text) {
         ticking = false;
         if (progress != null) {
-            progress.setVisibility(View.VISIBLE);
-            progress.setProgressTintList(ColorStateList.valueOf(DANGER));
+            progress.show();
+            progress.setFillColor(DANGER);
         }
         setStatus(text, DANGER);
     }
@@ -500,8 +495,8 @@ public final class MainActivity extends Activity {
     private void clearStage() {
         ticking = false;
         if (progress != null) {
-            progress.setProgress(0);
-            progress.setVisibility(View.INVISIBLE);
+            progress.setValue(0, false);
+            progress.hide();
         }
     }
 
@@ -886,6 +881,73 @@ public final class MainActivity extends Activity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+
+    private final class Bar extends View {
+        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+        private ValueAnimator animator;
+        private float value;
+        private int fillColor = ACCENT;
+
+        Bar(Context context) {
+            super(context);
+            trackPaint.setColor(STROKE);
+            setAlpha(0f);
+        }
+
+        void setValue(int percent, boolean smooth) {
+            float target = Math.max(0f, Math.min(1f, percent / 100f));
+            if (animator != null) {
+                animator.cancel();
+            }
+            if (!smooth) {
+                value = target;
+                invalidate();
+                return;
+            }
+            animator = ValueAnimator.ofFloat(value, target);
+            animator.setDuration(380L);
+            animator.setInterpolator(new DecelerateInterpolator(1.7f));
+            animator.addUpdateListener(animation -> {
+                value = (float) animation.getAnimatedValue();
+                invalidate();
+            });
+            animator.start();
+        }
+
+        void setFillColor(int color) {
+            fillColor = color;
+            invalidate();
+        }
+
+        void show() {
+            animate().cancel();
+            animate().alpha(1f).setDuration(220L).start();
+        }
+
+        void hide() {
+            animate().cancel();
+            animate().alpha(0f).setDuration(180L).start();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float height = getHeight();
+            float radius = height / 2f;
+            box.set(0f, 0f, getWidth(), height);
+            canvas.drawRoundRect(box, radius, radius, trackPaint);
+            if (value <= 0f) {
+                return;
+            }
+            float width = Math.max(height, getWidth() * value);
+            box.set(0f, 0f, width, height);
+            fillPaint.setShader(new LinearGradient(0f, 0f, width, 0f, fillColor,
+                    fillColor == ACCENT ? ACCENT_DEEP : fillColor, Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(box, radius, radius, fillPaint);
+        }
     }
 
     private final class Glow extends View {

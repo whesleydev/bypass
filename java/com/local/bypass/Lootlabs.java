@@ -102,6 +102,12 @@ final class Lootlabs {
     }
 
     private static volatile Handle active;
+    private static volatile long webVerifiedAt;
+
+    /** O proprio site confirmou a verificacao; nao posta de novo por fora. */
+    static void captchaSolvedInWebView() {
+        webVerifiedAt = System.currentTimeMillis();
+    }
 
     static void submitCaptchaToken(String token) {
         Handle handle = active;
@@ -282,10 +288,16 @@ final class Lootlabs {
                 nextPing = System.currentTimeMillis() + 4_000L;
             }
             String token = handle.take();
-            if (token != null) {
+            if (token != null && webVerifiedAt == 0) {
                 listener.onStage(82, "validando o captcha…");
                 verifyAsync(handle, listener, syncer, captchaUrid, captchaCat, captchaTid,
                         token, jar, origin);
+            }
+
+            if (webVerifiedAt > 0 && System.currentTimeMillis() - webVerifiedAt > 20_000L) {
+                listener.onError("o captcha passou mas o gate nao liberou · tenta de novo");
+                socket.close();
+                return;
             }
 
             String message = socket.read(250);
