@@ -37,7 +37,7 @@ import javax.net.ssl.SSLSocketFactory;
 final class Lootlabs {
 
     interface Listener {
-        void onStatus(String message);
+        void onStage(int percent, String message);
 
         void onCaptcha(String captchaUrl);
 
@@ -146,16 +146,18 @@ final class Lootlabs {
         String origin = "https://" + host;
         CookieJar jar = new CookieJar();
 
-        listener.onStatus("abrindo o gate…");
+        listener.onStage(8, "abrindo o gate…");
         Response page = get(url, headers(jar, origin, null), null);
         if (page.code != 200) {
-            listener.onError("gate respondeu " + page.code);
+            listener.onError(page.code == 404
+                    ? "o link do gate nao existe mais (404) · pede outro pro dono do video"
+                    : "o gate recusou a entrada (" + page.code + ") · tenta de novo");
             return;
         }
 
         Matcher sessionMatch = SESSION_RE.matcher(page.body);
         if (!sessionMatch.find()) {
-            listener.onError("sessao do gate nao encontrada");
+            listener.onError("a pagina do gate veio em outro formato · tenta de novo");
             return;
         }
         String sessionUuid = sessionMatch.group(1);
@@ -167,7 +169,7 @@ final class Lootlabs {
         Matcher tidMatch = TID_RE.matcher(page.body);
         Matcher keyMatch = KEY_RE.matcher(page.body);
         if (!cdnMatch.find() || !tidMatch.find() || !keyMatch.find()) {
-            listener.onError("parametros do gate nao encontrados");
+            listener.onError("o gate mudou os parametros · atualiza o app");
             return;
         }
         String cdn = cdnMatch.group(1);
@@ -175,19 +177,19 @@ final class Lootlabs {
         String key = keyMatch.group(1);
         Map<String, String> pvars = pvars(page.body);
 
-        listener.onStatus("lendo configuracao…");
+        listener.onStage(22, "lendo a configuracao do gate…");
         Response paramsResp = get("https://" + cdn + "/?tid=" + tid + "&params_only=1",
                 headers(jar, origin, null), null);
         JSONArray params = parseParams(paramsResp.body);
         if (params == null || params.length() < 31) {
-            listener.onError("configuracao do gate invalida");
+            listener.onError("a configuracao do gate veio incompleta · tenta de novo");
             return;
         }
         String wsDomain = params.optString(9, "onsultingco.com");
         String tcDomain = params.optString(29, "nerventualken.com");
         boolean allowUnlocker = params.optBoolean(30, true);
 
-        listener.onStatus("pedindo tarefas…");
+        listener.onStage(38, "pedindo as tarefas…");
         JSONObject payload = new JSONObject();
         payload.put("tid", Integer.parseInt(tid));
         payload.put("bl", new JSONArray(new int[]{18, 2, 33, 7, 21, 49}));
@@ -217,13 +219,13 @@ final class Lootlabs {
         Response tcResp = post("https://" + tcDomain + "/tc", payload.toString(),
                 headers(jar, origin, "application/json"), null);
         if (tcResp.code != 200) {
-            listener.onError("/tc respondeu " + tcResp.code);
+            listener.onError("o gate recusou a tarefa (" + tcResp.code + ") · tenta de novo");
             return;
         }
 
         List<Task> tasks = parseTasks(tcResp.body);
         if (tasks.isEmpty()) {
-            listener.onError("nenhuma tarefa retornada");
+            listener.onError("o gate nao ofereceu tarefa · tenta de novo em alguns segundos");
             return;
         }
 
@@ -237,7 +239,7 @@ final class Lootlabs {
         }
         Task bind = captcha != null ? captcha : tasks.get(0);
 
-        listener.onStatus("conectando…");
+        listener.onStage(52, "conectando no gate…");
         String wsUrl = "wss://" + shardOf(bind.urid)
                 + "." + wsDomain + "/c?uid=" + bind.urid + "&cat=" + bind.taskId
                 + "&key=" + key + "&session_id="
@@ -246,7 +248,7 @@ final class Lootlabs {
 
         WsClient socket = WsClient.open(wsUrl, origin);
         if (socket == null) {
-            listener.onError("nao consegui abrir o websocket");
+            listener.onError("sem conexao com o gate · verifica a internet e tenta de novo");
             return;
         }
 
@@ -266,10 +268,10 @@ final class Lootlabs {
         }
 
         if (captcha != null && captcha.adUrl != null) {
-            listener.onStatus("captcha necessario");
+            listener.onStage(66, "resolve a verificacao na tela");
             listener.onCaptcha(captcha.adUrl);
         } else {
-            listener.onStatus("aguardando liberacao…");
+            listener.onStage(70, "aguardando a liberacao…");
         }
 
         long deadline = System.currentTimeMillis() + 180_000L;
@@ -281,7 +283,7 @@ final class Lootlabs {
             }
             String token = handle.take();
             if (token != null) {
-                listener.onStatus("validando captcha…");
+                listener.onStage(82, "validando o captcha…");
                 verifyAsync(handle, listener, syncer, captchaUrid, captchaCat, captchaTid,
                         token, jar, origin);
             }
@@ -291,7 +293,7 @@ final class Lootlabs {
                 continue;
             }
             if ("Refresh Page".equals(message)) {
-                listener.onError("gate pediu refresh");
+                listener.onError("o gate pediu pra recarregar · tenta de novo");
                 socket.close();
                 return;
             }
@@ -304,13 +306,13 @@ final class Lootlabs {
                 if (result != null && result.startsWith("http")) {
                     listener.onResult(result);
                 } else {
-                    listener.onError("resposta do gate ilegivel");
+                    listener.onError("o gate respondeu em formato estranho · tenta de novo");
                 }
                 return;
             }
         }
         socket.close();
-        listener.onError("tempo esgotado esperando o destino");
+        listener.onError("o gate demorou demais pra liberar · tenta de novo");
     }
 
     private static void verifyAsync(final Handle handle, final Listener listener,
@@ -321,7 +323,7 @@ final class Lootlabs {
             @Override
             public void run() {
                 String outcome = verifyCaptcha(syncer, urid, cat, tid, token, jar, origin);
-                listener.onStatus("verify " + outcome);
+                listener.onStage(90, outcome);
                 if (outcome.startsWith("200") && !handle.resolved) {
                     try {
                         Thread.sleep(7000L);
@@ -329,7 +331,7 @@ final class Lootlabs {
                     }
                     if (!handle.resolved) {
                         String retry = verifyCaptcha(syncer, urid, cat, tid, token, jar, origin);
-                        listener.onStatus("verify " + retry + " (retry)");
+                        listener.onStage(92, retry);
                     }
                 }
             }
@@ -345,20 +347,27 @@ final class Lootlabs {
             body.put("urid", urid);
             body.put("token", token);
 
-            Map<String, String> verifyHeaders = headers(jar, origin, "application/json");
+            String captchaOrigin = "https://" + syncer;
+            Map<String, String> warm = headers(jar, captchaOrigin, null);
+            get(captchaOrigin + "/captcha?urid=" + urid, warm, jar);
+            Map<String, String> verifyHeaders = headers(jar, captchaOrigin, "application/json");
             verifyHeaders.put("Accept", "*/*");
-            verifyHeaders.put("Referer", origin + "/captcha?urid=" + urid);
-            Response verify = post(origin + "/captcha/verify", body.toString(), verifyHeaders, jar);
+            verifyHeaders.put("Origin", captchaOrigin);
+            verifyHeaders.put("Referer", captchaOrigin + "/captcha?urid=" + urid);
+            Response verify = post(captchaOrigin + "/captcha/verify", body.toString(),
+                    verifyHeaders, jar);
 
-            Map<String, String> doneHeaders = headers(jar, origin, null);
-            doneHeaders.put("Referer", origin + "/captcha?urid=" + urid);
-            get(origin + "/td?ac=captcha&urid=" + urid + "&=&cat=" + cat + "&tid=" + tid,
+            Map<String, String> doneHeaders = headers(jar, captchaOrigin, null);
+            doneHeaders.put("Referer", captchaOrigin + "/captcha?urid=" + urid);
+            get(captchaOrigin + "/td?ac=captcha&urid=" + urid + "&=&cat=" + cat + "&tid=" + tid,
                     doneHeaders, jar);
-            String snippet = verify.body == null ? "" : verify.body.trim();
-            if (snippet.length() > 90) {
-                snippet = snippet.substring(0, 90);
+            if (verify.code == 200) {
+                return "captcha aceito · esperando o gate liberar";
             }
-            return verify.code + (snippet.isEmpty() ? "" : " " + snippet.replace('\n', ' '));
+            if (verify.code == 403) {
+                return "o captcha nao foi aceito · tenta de novo";
+            }
+            return "o captcha falhou (" + verify.code + ") · tenta de novo";
         } catch (Exception error) {
             return "-1 " + error.getClass().getSimpleName();
         }

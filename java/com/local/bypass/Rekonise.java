@@ -15,7 +15,7 @@ import java.util.Locale;
 final class Rekonise {
 
     interface Listener {
-        void onStatus(String message);
+        void onStage(int percent, String message);
 
         void onResult(String url);
 
@@ -67,7 +67,7 @@ final class Rekonise {
             return;
         }
 
-        listener.onStatus("abrindo o gate…");
+        listener.onStage(10, "abrindo o gate…");
         String api = "https://api.rekonise.com/social-unlocks/" + path;
         String referer = "https://rekonise.com/" + path;
 
@@ -85,14 +85,14 @@ final class Rekonise {
 
         String title = json.optString("title", "");
         if (!title.isEmpty()) {
-            listener.onStatus("gate: " + title);
+            listener.onStage(40, "gate: " + title);
         }
 
         long started = System.currentTimeMillis();
         while (System.currentTimeMillis() - started < MAX_WAIT_MILLIS) {
             long elapsed = System.currentTimeMillis() - started;
             if (elapsed < MIN_WAIT_MILLIS) {
-                listener.onStatus("aguardando liberação… " + (elapsed / 1000) + "s");
+                listener.onStage(60, "aguardando liberação… " + (elapsed / 1000) + "s");
             }
             sleep(3000);
 

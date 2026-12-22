@@ -370,7 +370,7 @@ public final class CaptchaActivity extends Activity {
             "    try{raw=raw.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');}catch(e){}",
             "    return raw.toUpperCase().replace(/0/g,'O').replace(/[1!|]/g,'I').replace(/3/g,'E').replace(/[4@]/g,'A').replace(/[5$]/g,'S').replace(/7/g,'T').replace(/9/g,'G').replace(/8/g,'B').replace(/&/g,'E').replace(/[^A-Z]/g,'');",
             "  }",
-            "  var words=['CONTINUAR','AVANCAR','PROSSEGUIR','PROSSIGA','CLIQUE','ETAPA','FINALIZAR','DESBLOQUEAR','GERARLINK','OBTERLINK','PEGARLINK','ACESSAR','ABRIR'];",
+            "  var words=['CONTINUAR','CONTINUE','AVANCAR','PROSSEGUIR','PROSSIGA','CLIQUE','ETAPA','FINALIZAR','DESBLOQUEAR','GERARLINK','OBTERLINK','PEGARLINK','ACESSAR','ABRIR','VERIFY','DONE'];",
             "  var nodes=document.querySelectorAll('button,[role=button],a,div[onclick],input[type=submit]');",
             "  var clicked=0,now=Date.now();",
             "  for(var n=0;n<nodes.length&&clicked<1;n++){",

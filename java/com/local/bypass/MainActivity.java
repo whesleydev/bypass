@@ -43,6 +43,9 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
+import android.animation.ObjectAnimator;
+import android.content.res.ColorStateList;
+import android.widget.ProgressBar;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -65,6 +68,7 @@ public final class MainActivity extends Activity {
 
     private EditText input;
     private TextView status;
+    private ProgressBar progress;
     private TextView resultUrl;
     private TextView resultMeta;
     private LinearLayout resultCard;
@@ -227,6 +231,17 @@ public final class MainActivity extends Activity {
         bypassButton = makeButton("bypassar", true);
         bypassButton.setOnClickListener(v -> startBypass());
         actions.addView(bypassButton, new LinearLayout.LayoutParams(0, dp(52), 0.64f));
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setProgress(0);
+        progress.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        progress.setProgressBackgroundTintList(ColorStateList.valueOf(STROKE));
+        progress.setVisibility(View.INVISIBLE);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+        progressParams.setMargins(dp(4), dp(16), dp(4), 0);
+        root.addView(progress, progressParams);
 
         status = new TextView(this);
         status.setTextColor(MUTED);
@@ -434,6 +449,35 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void stage(int percent, String text) {
+        if (progress == null) {
+            setStatus(text, MUTED);
+            return;
+        }
+        progress.setVisibility(View.VISIBLE);
+        progress.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        ObjectAnimator.ofInt(progress, "progress", progress.getProgress(),
+                        Math.max(0, Math.min(100, percent)))
+                .setDuration(320)
+                .start();
+        setStatus(text, MUTED);
+    }
+
+    private void fail(String text) {
+        if (progress != null) {
+            progress.setVisibility(View.VISIBLE);
+            progress.setProgressTintList(ColorStateList.valueOf(DANGER));
+        }
+        setStatus(text, DANGER);
+    }
+
+    private void clearStage() {
+        if (progress != null) {
+            progress.setProgress(0);
+            progress.setVisibility(View.INVISIBLE);
+        }
+    }
+
     private void setStatus(String text, int color) {
         status.animate().cancel();
         status.setText(text);
@@ -482,7 +526,7 @@ public final class MainActivity extends Activity {
         String raw = input.getText().toString().trim();
         String link = firstLink(raw);
         if (link == null) {
-            setStatus("cole um link http ou https", DANGER);
+            fail("cole um link http ou https");
             shake(input);
             return;
         }
@@ -490,6 +534,8 @@ public final class MainActivity extends Activity {
         input.setText(link);
         lastInput = link;
         setBusy(true);
+        clearStage();
+        stage(4, "lendo o link…");
         resultCard.animate().cancel();
         resultCard.setVisibility(View.INVISIBLE);
         currentResult = null;
@@ -510,12 +556,12 @@ public final class MainActivity extends Activity {
 
         final LinkCache.Entry cached = LinkCache.get(this, link);
         if (cached != null) {
-            setStatus("do cache · " + (cached.age / 60000L) + " min atrás", MUTED);
+            stage(100, "do cache · " + (cached.age / 60000L) + " min atrás");
             showResult(new Resolver.Result(true, cached.url, null, cached.chain, 0L));
             return;
         }
 
-        setStatus("resolvendo…", MUTED);
+        stage(14, "seguindo os redirects…");
         final String origin = link;
         pool.execute(() -> {
             Resolver.Result result = Resolver.resolve(origin, 20);
@@ -530,8 +576,8 @@ public final class MainActivity extends Activity {
         setStatus("abrindo o gate…", MUTED);
         Rekonise.run(link, new Rekonise.Listener() {
             @Override
-            public void onStatus(final String message) {
-                ui.post(() -> setStatus(message, MUTED));
+            public void onStage(final int percent, final String message) {
+                ui.post(() -> stage(percent, message));
             }
 
             @Override
@@ -543,7 +589,7 @@ public final class MainActivity extends Activity {
                     ui.post(() -> {
                         setBusy(false);
                         currentResult = finalUrl;
-                        setStatus("gate liberado", MUTED);
+                        stage(100, "gate liberado");
                         resultUrl.setText(finalUrl);
                         resultMeta.setText(deep.ok ? "destino final · rekonise"
                                 : "parou em: " + deep.error);
@@ -567,16 +613,17 @@ public final class MainActivity extends Activity {
     }
 
     private void runLootlabs(final String link) {
-        setStatus("abrindo o gate…", MUTED);
+        stage(6, "abrindo o gate…");
         Lootlabs.run(link, new Lootlabs.Listener() {
             @Override
-            public void onStatus(final String message) {
-                ui.post(() -> setStatus(message, MUTED));
+            public void onStage(final int percent, final String message) {
+                ui.post(() -> stage(percent, message));
             }
 
             @Override
             public void onCaptcha(final String captchaUrl) {
                 ui.post(() -> {
+                    stage(68, "resolve a verificacao na tela");
                     Intent intent = new Intent(MainActivity.this, CaptchaActivity.class);
                     intent.putExtra("url", captchaUrl);
                     startActivity(intent);
@@ -587,7 +634,7 @@ public final class MainActivity extends Activity {
             public void onResult(final String url) {
                 ui.post(() -> {
                     CaptchaActivity.closeIfOpen();
-                    setStatus("seguindo o rastro…", MUTED);
+                    stage(95, "seguindo o rastro…");
                 });
                 pool.execute(() -> {
                     Resolver.Result deep = Resolver.resolve(url, 20);
@@ -595,7 +642,7 @@ public final class MainActivity extends Activity {
                     ui.post(() -> {
                         setBusy(false);
                         currentResult = finalUrl;
-                        setStatus("gate liberado", MUTED);
+                        stage(100, "gate liberado");
                         resultUrl.setText(finalUrl);
                         resultMeta.setText(deep.ok ? "destino final · lootlabs"
                                 : "parou em: " + deep.error);
@@ -610,7 +657,7 @@ public final class MainActivity extends Activity {
                     CaptchaActivity.closeIfOpen();
                     setBusy(false);
                     currentResult = link;
-                    setStatus("gate nao liberou: " + message, DANGER);
+                    fail(message);
                     resultUrl.setText(link);
                     resultMeta.setText("nao liberou · tenta de novo");
                     revealCard();
@@ -635,16 +682,16 @@ public final class MainActivity extends Activity {
             runHumanGate(first);
             return;
         }
-        setStatus("abrindo com js…", MUTED);
+        stage(34, "abrindo o gate com js…");
         WebGate.run(this, first.url, new WebGate.Listener() {
             @Override
             public void onStatus(final String message) {
-                ui.post(() -> setStatus(message, MUTED));
+                ui.post(() -> stage(46, message));
             }
 
             @Override
             public void onResult(final String next) {
-                ui.post(() -> setStatus("seguindo o rastro…", MUTED));
+                ui.post(() -> stage(72, "seguindo o rastro…"));
                 pool.execute(() -> {
                     Resolver.Result deep = Resolver.resolve(next, 24);
                     final Resolver.Result winner = Verify.apply(deep.ok ? deep : first);
@@ -658,7 +705,7 @@ public final class MainActivity extends Activity {
                     if (message != null && message.contains("cloudflare")) {
                         setBusy(false);
                         currentResult = first.url;
-                        setStatus("cloudflare barrou · abre no chrome", DANGER);
+                        fail("cloudflare barrou · abre no chrome");
                         resultUrl.setText(first.url);
                         resultMeta.setText("o gate fica atras da verificacao da cloudflare");
                         revealCard();
@@ -671,13 +718,13 @@ public final class MainActivity extends Activity {
     }
 
     private void runHumanGate(final Resolver.Result first) {
-        setStatus("passa a verificação…", MUTED);
+        stage(58, "passa a verificação…");
         setBusy(true);
         CaptchaActivity.runGate(this, first.url, url -> ui.post(() -> {
             setBusy(false);
             if (url == null || url.isEmpty()) {
                 currentResult = first.url;
-                setStatus("não liberou a tempo", DANGER);
+                fail("não liberou a tempo · tenta de novo");
                 resultUrl.setText(first.url);
                 resultMeta.setText("o gate fica atras da verificacao");
                 revealCard();
@@ -696,7 +743,7 @@ public final class MainActivity extends Activity {
         currentResult = result.url;
 
         if (!result.ok) {
-            setStatus("não resolvi: " + result.error, DANGER);
+            fail("não resolvi: " + result.error);
             resultUrl.setText(result.url);
             resultMeta.setText("link original · " + trace(result.chain));
             revealCard();
@@ -704,15 +751,15 @@ public final class MainActivity extends Activity {
         }
 
         if (sameLink(result.url, lastInput)) {
-            setStatus("link sem gate · já é o destino", MUTED);
+            stage(100, "link sem gate · já é o destino");
             resultUrl.setText(result.url);
             resultMeta.setText("nenhum gate encontrado nesta url");
             revealCard();
             return;
         }
 
-        setStatus("pronto em " + result.millis + " ms · "
-                + (result.chain.size() - 1) + " saltos", MUTED);
+        stage(100, "pronto em " + result.millis + " ms · "
+                + (result.chain.size() - 1) + " saltos");
         resultUrl.setText(result.url);
         resultMeta.setText(trace(result.chain));
         revealCard();
