@@ -28,8 +28,8 @@ final class WebGate {
         void onError(String message);
     }
 
-    private static final long HARD_TIMEOUT_MS = 80_000L;
-    private static final long TICK_MS = 800L;
+    private static final long HARD_TIMEOUT_MS = 35_000L;
+    private static final long TICK_MS = 500L;
     private static final int MAX_TICKS = 95;
 
     private static final String[] AD_HOSTS = {

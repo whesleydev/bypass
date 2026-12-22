@@ -274,12 +274,12 @@ final class Lootlabs {
             listener.onStage(70, "aguardando a liberacao…");
         }
 
-        long deadline = System.currentTimeMillis() + 180_000L;
+        long deadline = System.currentTimeMillis() + 45_000L;
         long nextPing = 0;
         while (System.currentTimeMillis() < deadline) {
             if (System.currentTimeMillis() >= nextPing) {
                 socket.sendText("0");
-                nextPing = System.currentTimeMillis() + 10_000L;
+                nextPing = System.currentTimeMillis() + 4_000L;
             }
             String token = handle.take();
             if (token != null) {
@@ -288,7 +288,7 @@ final class Lootlabs {
                         token, jar, origin);
             }
 
-            String message = socket.read(1000);
+            String message = socket.read(250);
             if (message == null) {
                 continue;
             }
@@ -326,7 +326,7 @@ final class Lootlabs {
                 listener.onStage(90, outcome);
                 if (outcome.startsWith("200") && !handle.resolved) {
                     try {
-                        Thread.sleep(7000L);
+                        Thread.sleep(2500L);
                     } catch (InterruptedException ignored) {
                     }
                     if (!handle.resolved) {
@@ -362,7 +362,7 @@ final class Lootlabs {
             get(captchaOrigin + "/td?ac=captcha&urid=" + urid + "&=&cat=" + cat + "&tid=" + tid,
                     doneHeaders, jar);
             if (verify.code == 200) {
-                return "captcha aceito · esperando o gate liberar";
+                return "captcha aceito · o gate esta contando o anuncio";
             }
             if (verify.code == 403) {
                 return "o captcha nao foi aceito · tenta de novo";

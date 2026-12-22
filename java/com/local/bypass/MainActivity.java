@@ -76,6 +76,9 @@ public final class MainActivity extends Activity {
     private Shimmer shimmer;
     private String currentResult;
     private String lastInput;
+    private String stageLabel = "";
+    private long stageStart;
+    private boolean ticking;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -450,6 +453,15 @@ public final class MainActivity extends Activity {
     }
 
     private void stage(int percent, String text) {
+        stageLabel = text;
+        stageStart = System.currentTimeMillis();
+        if (percent < 100 && !ticking) {
+            ticking = true;
+            ui.postDelayed(ticker, 1000L);
+        }
+        if (percent >= 100) {
+            ticking = false;
+        }
         if (progress == null) {
             setStatus(text, MUTED);
             return;
@@ -463,7 +475,21 @@ public final class MainActivity extends Activity {
         setStatus(text, MUTED);
     }
 
+    private final Runnable ticker = new Runnable() {
+        @Override
+        public void run() {
+            if (!ticking || progress == null || progress.getVisibility() != View.VISIBLE) {
+                ticking = false;
+                return;
+            }
+            long seconds = (System.currentTimeMillis() - stageStart) / 1000L;
+            status.setText(stageLabel + " · " + seconds + "s");
+            ui.postDelayed(this, 1000L);
+        }
+    };
+
     private void fail(String text) {
+        ticking = false;
         if (progress != null) {
             progress.setVisibility(View.VISIBLE);
             progress.setProgressTintList(ColorStateList.valueOf(DANGER));
@@ -472,6 +498,7 @@ public final class MainActivity extends Activity {
     }
 
     private void clearStage() {
+        ticking = false;
         if (progress != null) {
             progress.setProgress(0);
             progress.setVisibility(View.INVISIBLE);
