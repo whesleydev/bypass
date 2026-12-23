@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
     private Shimmer shimmer;
     private String currentResult;
     private String lastInput;
+    private boolean chained;
     private String stageLabel = "";
     private long stageStart;
     private boolean ticking;
@@ -450,6 +451,14 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static String hostOf(String url) {
+        try {
+            return new java.net.URL(url).getHost().toLowerCase(java.util.Locale.ROOT);
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
     private void stage(int percent, String text) {
         stageLabel = text;
         stageStart = System.currentTimeMillis();
@@ -556,6 +565,7 @@ public final class MainActivity extends Activity {
         input.setText(link);
         lastInput = link;
         setBusy(true);
+        chained = false;
         clearStage();
         stage(4, "lendo o link…");
         resultCard.animate().cancel();
@@ -571,7 +581,7 @@ public final class MainActivity extends Activity {
             runLootlabs(link);
             return;
         }
-        if (Rekonise.isRekonise(host)) {
+        if (Rekonise.isRekonise(host) && Rekonise.isGate(link)) {
             runRekonise(link);
             return;
         }
@@ -600,6 +610,16 @@ public final class MainActivity extends Activity {
             @Override
             public void onStage(final int percent, final String message) {
                 ui.post(() -> stage(percent, message));
+            }
+
+            @Override
+            public void onCaptcha(final String gateUrl) {
+                ui.post(() -> {
+                    Intent intent = new Intent(MainActivity.this, CaptchaActivity.class);
+                    intent.putExtra("url", gateUrl);
+                    intent.putExtra("manual", true);
+                    startActivity(intent);
+                });
             }
 
             @Override
@@ -777,6 +797,21 @@ public final class MainActivity extends Activity {
             resultUrl.setText(result.url);
             resultMeta.setText("nenhum gate encontrado nesta url");
             revealCard();
+            return;
+        }
+
+        if (!chained && (Rekonise.isRekonise(hostOf(result.url))
+                || Lootlabs.isLootlabs(hostOf(result.url)))) {
+            chained = true;
+            setBusy(true);
+            clearStage();
+            stage(6, "gate encontrado no fim da cadeia · abrindo");
+            lastInput = result.url;
+            if (Rekonise.isRekonise(hostOf(result.url))) {
+                runRekonise(result.url);
+            } else {
+                runLootlabs(result.url);
+            }
             return;
         }
 

@@ -17,6 +17,8 @@ final class Rekonise {
     interface Listener {
         void onStage(int percent, String message);
 
+        void onCaptcha(String url);
+
         void onResult(String url);
 
         void onError(String message);
@@ -29,6 +31,34 @@ final class Rekonise {
     private static final long MAX_WAIT_MILLIS = 75_000L;
 
     private Rekonise() {
+    }
+
+    private static final java.util.Set<String> NOT_GATE = new java.util.HashSet<>(java.util.Arrays.asList(
+            "features", "feature", "login", "signup", "register", "dashboard", "pricing",
+            "about", "contact", "privacy", "terms", "blog", "help", "support", "faq",
+            "docs", "api", "app", "social-unlock", "explore", "discover", "creators"));
+
+    /** /features/..., /login e paginas do site nao sao gate; so slug unico e gate. */
+    static boolean isGate(String url) {
+        try {
+            java.net.URL parsed = new java.net.URL(url);
+            if (parsed.getQuery() != null && !parsed.getQuery().isEmpty()) {
+                return false;
+            }
+            String path = parsed.getPath();
+            while (path.startsWith("/")) {
+                path = path.substring(1);
+            }
+            while (path.endsWith("/")) {
+                path = path.substring(0, path.length() - 1);
+            }
+            if (path.isEmpty() || path.contains("/")) {
+                return false;
+            }
+            return path.length() >= 4 && !NOT_GATE.contains(path.toLowerCase(java.util.Locale.ROOT));
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     static boolean isRekonise(String host) {
@@ -88,8 +118,16 @@ final class Rekonise {
             listener.onStage(40, "gate: " + title);
         }
 
+        org.json.JSONArray actions = json.optJSONArray("actions");
+        boolean needsActions = actions != null && actions.length() > 0;
+        if (needsActions) {
+            listener.onStage(35, "esse gate pede seguir/entrar de verdade");
+            listener.onCaptcha("https://rekonise.com/" + path);
+        }
+        long budget = needsActions ? 150_000L : MAX_WAIT_MILLIS;
+
         long started = System.currentTimeMillis();
-        while (System.currentTimeMillis() - started < MAX_WAIT_MILLIS) {
+        while (System.currentTimeMillis() - started < budget) {
             long elapsed = System.currentTimeMillis() - started;
             if (elapsed < MIN_WAIT_MILLIS) {
                 listener.onStage(60, "aguardando liberação… " + (elapsed / 1000) + "s");
@@ -111,7 +149,7 @@ final class Rekonise {
                 // 403 enquanto o gate ainda nao liberou
             }
         }
-        listener.onError("gate nao liberou em " + (MAX_WAIT_MILLIS / 1000) + "s");
+        listener.onError("gate nao liberou · complete as acoes na tela e tenta de novo");
     }
 
     private static String get(String url, String referer) {

@@ -34,6 +34,7 @@ public final class CaptchaActivity extends Activity {
 
     private static OnLink pendingLink;
     private boolean gate;
+    private boolean manual;
     private int captchaTicks;
     private int gateTicks;
     private boolean resumeTried;
@@ -63,6 +64,7 @@ public final class CaptchaActivity extends Activity {
         getWindow().setNavigationBarColor(BG);
 
         gate = getIntent().getBooleanExtra("gate", false);
+        manual = getIntent().getBooleanExtra("manual", false);
         String url = getIntent().getStringExtra("url");
         if (url == null) {
             finish();
@@ -141,7 +143,7 @@ public final class CaptchaActivity extends Activity {
     }
 
     private void startPolling() {
-        if (web == null) {
+        if (web == null || manual) {
             return;
         }
         web.postDelayed(() -> {

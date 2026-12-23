@@ -1235,7 +1235,7 @@ final class Resolver {
                 millis(began), best.needsJs);
     }
 
-    static final long HUB_BUDGET_MS = 9_000L;
+    static final long HUB_BUDGET_MS = 16_000L;
 
     static void sleep(int millis) {
         try {
